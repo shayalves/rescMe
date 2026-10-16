@@ -1,0 +1,52 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\ContactMessageMail;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+class ContactMessageTest extends TestCase
+{
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'name' => 'Jane',
+            'email' => 'jane@example.com',
+            'subject' => 'Hello',
+            'message' => 'Hi team',
+            'recaptcha_token' => 'token',
+        ], $overrides);
+    }
+
+    public function test_sends_email_to_contact_address(): void
+    {
+        Mail::fake();
+        config(['mail.contact_email' => 'team@example.com']);
+        Http::fake(['*' => Http::response(['success' => true])]);
+
+        $this->postJson(route('contact.store'), $this->payload())->assertOk();
+
+        Mail::assertSent(ContactMessageMail::class, fn ($mail) => $mail->hasTo('team@example.com'));
+    }
+
+    public function test_rejects_failed_recaptcha(): void
+    {
+        Mail::fake();
+        Http::fake(['*' => Http::response(['success' => false])]);
+
+        $this->postJson(route('contact.store'), $this->payload())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('recaptcha_token');
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_validates_required_fields(): void
+    {
+        $this->postJson(route('contact.store'), [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'email', 'subject', 'message', 'recaptcha_token']);
+    }
+}

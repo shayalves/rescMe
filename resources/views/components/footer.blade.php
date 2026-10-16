@@ -21,7 +21,8 @@
 
         <div class="flex gap-6 text-sm font-medium opacity-70">
             <a href="/terms" class="hover:opacity-100" data-i18n="footer.terms">Terms</a>
-            <a href="/#contact" class="hover:opacity-100" data-i18n="footer.contact">Contact</a>
+            <a href="#contact" id="open-contact-modal" class="hover:opacity-100" data-i18n="footer.contact">Contact</a>
         </div>
     </div>
 </footer>
+@include('components.contact-modal')
