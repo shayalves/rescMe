@@ -11,7 +11,7 @@ class ContactMessageController extends Controller
 {
     public function store(ContactMessageRequest $request): JsonResponse
     {
-        Mail::to(config('mail.contact_email'))->send(new ContactMessageMail(
+        Mail::to(config('mail.contact_email'))->locale($this->preferredLocale($request))->send(new ContactMessageMail(
             $request->string('name')->toString(),
             $request->string('email')->toString(),
             $request->string('subject')->toString(),
@@ -19,5 +19,12 @@ class ContactMessageController extends Controller
         ));
 
         return response()->json(['message' => 'Your message has been sent to our team.']);
+    }
+
+    private function preferredLocale(ContactMessageRequest $request): string
+    {
+        $locale = $request->getPreferredLanguage(['pt-BR', 'pt', 'es', 'en']) ?? 'en';
+
+        return str_starts_with($locale, 'pt') ? 'pt_BR' : $locale;
     }
 }

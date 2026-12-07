@@ -9,8 +9,11 @@ use App\Http\Controllers\Api\EmergencyController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MessageDeliveryWebhookController;
 use App\Http\Controllers\Api\PasswordRecoveryController;
+use App\Http\Controllers\Api\VersionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/version', VersionController::class)->name('api.version');
 
 Route::get('/user', function (Request $request) {
     return $request->user();

@@ -20,12 +20,12 @@ class ContactMessageMail extends Mailable
     {
         return new Envelope(
             replyTo: [new Address($this->senderEmail, $this->senderName)],
-            subject: '[Contact] '.$this->messageSubject,
+            subject: __('emails.contact_form.subject', ['subject' => $this->messageSubject]),
         );
     }
 
     public function content(): Content
     {
-        return new Content(text: 'emails.contact-message');
+        return new Content(view: 'emails.contact-form-message');
     }
 }

@@ -38,4 +38,9 @@ class MessageDelivery extends Model
     {
         return $this->belongsTo(Message::class)->withTrashed();
     }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class)->withTrashed();
+    }
 }

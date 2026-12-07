@@ -1,12 +1,13 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-</head>
-<body>
-    <p>Use o código abaixo para recuperar sua conta:</p>
-    <h1 style="letter-spacing: 4px;">{{ $code }}</h1>
-    <p>O código expira em {{ $expiresInMinutes }} minutos e pode ser usado uma única vez.</p>
-    <p>Se você não solicitou essa recuperação, ignore este e-mail.</p>
-</body>
-</html>
+@extends('emails.layout')
+
+@section('title', __('emails.recovery.subject'))
+
+@section('content')
+    <p style="margin: 0 0 24px;">{{ __('emails.recovery.intro') }}</p>
+    <div style="margin: 0 0 24px; padding: 20px; background-color: #f8fafc; border-radius: 8px; text-align: center;">
+        <span style="color: #ff5155; font-size: 32px; font-weight: bold; letter-spacing: 8px;">{{ $code }}</span>
+    </div>
+    <p style="margin: 0 0 18px;">{{ __('emails.recovery.expiration', ['minutes' => $expiresInMinutes]) }}</p>
+    <p style="margin: 0 0 10px;">{{ __('emails.recovery.requested') }}</p>
+    <p style="margin: 0; color: #64748b;">{{ __('emails.recovery.not_requested') }}</p>
+@endsection

@@ -19,7 +19,7 @@ class AccountRecoveryCodeMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Código de recuperação da sua conta');
+        return new Envelope(subject: __('emails.recovery.subject'));
     }
 
     public function content(): Content

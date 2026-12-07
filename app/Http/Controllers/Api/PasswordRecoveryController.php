@@ -40,12 +40,21 @@ class PasswordRecoveryController extends Controller
                 ],
             );
 
-            Mail::to($user)->send(new AccountRecoveryCodeMail($code, self::CODE_LIFETIME_MINUTES));
+            Mail::to($user)->locale($this->preferredLocale($request))->send(
+                new AccountRecoveryCodeMail($code, self::CODE_LIFETIME_MINUTES),
+            );
         }
 
         return response()->json([
             'message' => 'If the email is registered, a recovery code has been sent.',
         ], 202);
+    }
+
+    private function preferredLocale(ForgotPasswordRequest $request): string
+    {
+        $locale = $request->getPreferredLanguage(['pt-BR', 'pt', 'es', 'en']) ?? 'en';
+
+        return str_starts_with($locale, 'pt') ? 'pt_BR' : $locale;
     }
 
     public function validateCode(ValidateRecoveryCodeRequest $request): JsonResponse

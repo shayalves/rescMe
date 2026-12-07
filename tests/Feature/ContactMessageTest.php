@@ -31,6 +31,15 @@ class ContactMessageTest extends TestCase
         Mail::assertSent(ContactMessageMail::class, fn ($mail) => $mail->hasTo('team@example.com'));
     }
 
+    public function test_contact_form_email_uses_html_and_the_shared_localized_layout(): void
+    {
+        $mail = (new ContactMessageMail('Jane', 'jane@example.com', 'Help', 'Hello team'))->locale('es');
+
+        $mail->assertSeeInHtml('Nuevo mensaje recibido');
+        $mail->assertSeeInHtml('jane@example.com');
+        $mail->assertSeeInHtml('Visita el sitio web de RescMe');
+    }
+
     public function test_rejects_failed_recaptcha(): void
     {
         Mail::fake();

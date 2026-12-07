@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Jobs\SendMessageNotification;
 use App\Models\Contact;
+use App\Models\Device;
+use App\Models\DeviceLocation;
 use App\Models\Message;
 use App\Models\MessageDelivery;
 use App\Services\MessageDeliveryProvider;
@@ -79,8 +81,40 @@ class MessageDeliveryTest extends TestCase
 
         Http::assertSent(fn (Request $request) => $request['personalizations'][0]['to'][0]['email'] === 'recipient@example.com'
             && $request['personalizations'][0]['custom_args']['delivery_id'] === $delivery->id
-            && $request['content'][0]['value'] === 'Help needed');
+            && $request['content'][0]['type'] === 'text/html'
+            && str_contains($request['content'][0]['value'], 'Hello,')
+            && str_contains($request['content'][0]['value'], 'Help needed')
+            && ! str_contains($request['content'][0]['value'], 'Last known location:'));
         $this->assertSame(MessageDelivery::Accepted, $delivery->fresh()->status);
+    }
+
+    public function test_email_includes_the_latest_location_in_the_selected_language(): void
+    {
+        config([
+            'app.locale' => 'pt_BR',
+            'services.sendgrid.key' => 'test-key',
+            'services.sendgrid.from_address' => 'sender@example.com',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['api.sendgrid.com/*' => Http::response('', 202)]);
+        $delivery = $this->delivery('email', 'recipient@example.com');
+        $delivery->message->user->update(['name' => 'Carlos']);
+        $delivery->contact->update(['name' => 'Mariana']);
+        $device = Device::factory()->create(['user_id' => $delivery->message->user_id]);
+        DeviceLocation::factory()->create([
+            'device_id' => $device->id,
+            'latitude' => '-23.5505200',
+            'longitude' => '-46.6333080',
+            'recorded_at' => '2026-12-07 18:30:00',
+        ]);
+
+        (new SendMessageNotification($delivery->id))->handle(new MessageDeliveryProvider, new MessageDeliveryService);
+
+        Http::assertSent(fn (Request $request) => $request['subject'] === 'Mensagem de emergência de Carlos'
+            && str_contains($request['content'][0]['value'], 'Olá, Mariana!')
+            && str_contains($request['content'][0]['value'], 'Carlos pode estar em perigo')
+            && str_contains($request['content'][0]['value'], 'Última localização conhecida:')
+            && str_contains($request['content'][0]['value'], '-23.5505200, -46.6333080'));
     }
 
     public function test_connection_failure_is_not_retried_automatically(): void

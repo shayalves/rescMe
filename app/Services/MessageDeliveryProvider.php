@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\DeviceLocation;
 use App\Models\MessageDelivery;
+use App\Models\User;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use RuntimeException;
@@ -24,15 +27,24 @@ class MessageDeliveryProvider
                 throw new InvalidArgumentException('Invalid email destination');
             }
 
+            $delivery->loadMissing(['contact', 'message.user']);
+            $email = $this->renderEmail($delivery);
+
             return Http::withToken($key)->connectTimeout(5)->timeout(20)
                 ->post('https://api.sendgrid.com/v3/mail/send', [
                     'personalizations' => [[
-                        'to' => [['email' => $delivery->destination]],
+                        'to' => [[
+                            'email' => $delivery->destination,
+                            'name' => $delivery->contact->name,
+                        ]],
                         'custom_args' => ['delivery_id' => $delivery->id],
                     ]],
                     'from' => ['email' => $from, 'name' => config('services.sendgrid.from_name')],
-                    'subject' => $message->title,
-                    'content' => [['type' => 'text/plain', 'value' => $message->content]],
+                    'subject' => $email['subject'],
+                    'content' => [
+                        ['type' => 'text/html', 'value' => $email['html']],
+                        ['type' => 'text/plain', 'value' => $email['text']],
+                    ],
                 ]);
         }
 
@@ -71,5 +83,90 @@ class MessageDeliveryProvider
 
         return Http::withBasicAuth($sid, $token)->asForm()->connectTimeout(5)->timeout(20)
             ->post("https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json", $data);
+    }
+
+    /**
+     * @return array{subject: string, html: string, text: string}
+     */
+    private function renderEmail(MessageDelivery $delivery): array
+    {
+        $message = $delivery->message;
+        $sender = $message->user;
+        $location = $this->latestSharedLocation($sender);
+        $locale = $this->emailLocale($sender);
+        $previousLocale = app()->getLocale();
+
+        try {
+            app()->setLocale($locale);
+
+            $data = [
+                'contactName' => $delivery->contact->name,
+                'senderName' => $sender->name,
+                'body' => $message->content,
+                'location' => $location,
+            ];
+
+            return [
+                'subject' => __('emails.contact_message.subject', ['sender' => $sender->name]),
+                'html' => view('emails.contact-message', $data)->render(),
+                'text' => implode(PHP_EOL, array_filter([
+                    __('emails.contact_message.greeting', ['contact' => $delivery->contact->name]),
+                    __('emails.contact_message.danger', ['sender' => $sender->name]),
+                    __('emails.contact_message.message_label'),
+                    $message->content,
+                    $location ? __('emails.contact_message.location_label') : null,
+                    $location ? $location['latitude'].', '.$location['longitude'].' '.__('emails.contact_message.location_time', [
+                        'date' => $location['recorded_at']->locale($locale)->isoFormat('LLL'),
+                    ]) : null,
+                ], fn (?string $line): bool => $line !== null)),
+            ];
+        } finally {
+            app()->setLocale($previousLocale);
+        }
+    }
+
+    /**
+     * @return array{latitude: string, longitude: string, recorded_at: Carbon}|null
+     */
+    private function latestSharedLocation(User $user): ?array
+    {
+        $emergency = $user->emergencies()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->latest()
+            ->first();
+
+        $deviceLocation = DeviceLocation::query()
+            ->whereHas('device', fn ($query) => $query->where('user_id', $user->getKey()))
+            ->latest('recorded_at')
+            ->first();
+
+        $location = collect([
+            $emergency ? [
+                'latitude' => $emergency->latitude,
+                'longitude' => $emergency->longitude,
+                'recorded_at' => $emergency->created_at,
+            ] : null,
+            $deviceLocation ? [
+                'latitude' => $deviceLocation->latitude,
+                'longitude' => $deviceLocation->longitude,
+                'recorded_at' => $deviceLocation->recorded_at,
+            ] : null,
+        ])->filter()
+            ->sortByDesc('recorded_at')
+            ->first();
+
+        return $location;
+    }
+
+    private function emailLocale(User $user): string
+    {
+        $locale = str_replace('-', '_', (string) ($user->getAttribute('locale') ?: config('app.locale')));
+
+        return match (true) {
+            str_starts_with($locale, 'pt') => 'pt_BR',
+            str_starts_with($locale, 'es') => 'es',
+            default => 'en',
+        };
     }
 }

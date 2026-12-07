@@ -19,7 +19,7 @@ class PasswordRecoveryTest extends TestCase
         Mail::fake();
         $user = User::factory()->create();
 
-        $response = $this->postJson('/api/user/password/recovery', [
+        $response = $this->withHeader('Accept-Language', 'pt-BR')->postJson('/api/user/password/recovery', [
             'email' => $user->email,
         ]);
 
@@ -30,10 +30,20 @@ class PasswordRecoveryTest extends TestCase
             $recovery = AccountRecoveryCode::where('user_id', $user->id)->firstOrFail();
 
             return $mail->hasTo($user->email)
+                && $mail->locale === 'pt_BR'
                 && preg_match('/^\d{6}$/', $mail->code) === 1
                 && Hash::check($mail->code, $recovery->code_hash)
                 && $recovery->attempts === 0;
         });
+    }
+
+    public function test_recovery_email_has_a_shared_layout_and_explains_the_request_origin(): void
+    {
+        $mail = (new AccountRecoveryCodeMail('123456', 15))->locale('pt_BR');
+
+        $mail->assertSeeInHtml('RescMe');
+        $mail->assertSeeInHtml('Esta mensagem foi enviada a pedido do próprio usuário.');
+        $mail->assertSeeInHtml('Acesse o site da RescMe');
     }
 
     public function test_it_returns_the_same_response_when_the_email_is_not_registered(): void
