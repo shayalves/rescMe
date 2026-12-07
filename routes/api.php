@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DeviceLocationController;
 use App\Http\Controllers\Api\EmergencyController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\MessageDeliveryWebhookController;
+use App\Http\Controllers\Api\PasswordRecoveryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,9 @@ Route::prefix('user')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/login/google', [AuthController::class, 'google']);
+    Route::post('/password/recovery', [PasswordRecoveryController::class, 'sendCode'])->middleware('throttle:password-recovery-request');
+    Route::post('/password/recovery/validate', [PasswordRecoveryController::class, 'validateCode'])->middleware('throttle:password-recovery-validation');
+    Route::post('/password/recovery/reset', [PasswordRecoveryController::class, 'resetPassword'])->middleware('throttle:password-recovery-validation');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
     Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
 });
