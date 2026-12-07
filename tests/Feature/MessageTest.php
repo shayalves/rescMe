@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Contact;
 use App\Models\Message;
+use App\Models\MessageDelivery;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -131,6 +132,50 @@ class MessageTest extends TestCase
             'title' => $message->title,
             'status' => Message::STATUS_CANCELED,
         ]);
+    }
+
+    public function test_message_being_sent_cannot_be_cancelled_or_deleted(): void
+    {
+        $user = User::factory()->create();
+        $message = Message::factory()->for($user)->create(['status' => Message::STATUS_SENDING]);
+        Sanctum::actingAs($user);
+
+        $this->postJson("/api/messages/{$message->id}/cancel")->assertConflict();
+        $this->deleteJson("/api/messages/{$message->id}")->assertConflict();
+
+        $this->assertSame(Message::STATUS_SENDING, $message->fresh()->status);
+    }
+
+    public function test_user_cannot_set_delivery_status_manually(): void
+    {
+        $user = User::factory()->create();
+        $message = Message::factory()->for($user)->create(['status' => Message::STATUS_ACTIVE]);
+        Sanctum::actingAs($user);
+
+        $this->patchJson("/api/messages/{$message->id}", ['status' => Message::STATUS_SENT])
+            ->assertUnprocessable()->assertJsonValidationErrors('status');
+
+        $this->assertSame(Message::STATUS_ACTIVE, $message->fresh()->status);
+    }
+
+    public function test_message_details_include_delivery_status_without_destination(): void
+    {
+        $user = User::factory()->create();
+        $message = Message::factory()->for($user)->create(['status' => Message::STATUS_SENDING]);
+        $contact = Contact::factory()->create(['user_id' => $user->id]);
+        $delivery = $message->deliveries()->create([
+            'contact_id' => $contact->id,
+            'channel' => 'email',
+            'destination' => 'private@example.com',
+            'status' => MessageDelivery::Accepted,
+        ]);
+        Sanctum::actingAs($user);
+
+        $this->getJson("/api/messages/{$message->id}")
+            ->assertOk()
+            ->assertJsonPath('data.deliveries.0.id', $delivery->id)
+            ->assertJsonPath('data.deliveries.0.status', MessageDelivery::Accepted)
+            ->assertJsonMissingPath('data.deliveries.0.destination');
     }
 
     public function test_user_can_delete_their_message(): void

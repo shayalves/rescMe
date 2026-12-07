@@ -32,6 +32,21 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
     ],
 
+    'twilio' => [
+        'account_sid' => env('TWILIO_ACCOUNT_SID'),
+        'auth_token' => env('TWILIO_AUTH_TOKEN'),
+        'sms_from' => env('TWILIO_SMS_FROM'),
+        'whatsapp_from' => env('TWILIO_WHATSAPP_FROM'),
+        'whatsapp_template_sid' => env('TWILIO_WHATSAPP_TEMPLATE_SID'),
+    ],
+
+    'sendgrid' => [
+        'key' => env('SENDGRID_API_KEY'),
+        'from_address' => env('SENDGRID_FROM_ADDRESS'),
+        'from_name' => env('SENDGRID_FROM_NAME', env('APP_NAME')),
+        'webhook_public_key' => env('SENDGRID_WEBHOOK_PUBLIC_KEY'),
+    ],
+
     'recaptcha' => [
         'site_key' => env('RECAPTCHA_SITE_KEY'),
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),

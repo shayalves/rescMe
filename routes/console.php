@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('messages:dispatch-expired')->everySecond()->withoutOverlapping();
+Schedule::command('messages:dispatch-pending-deliveries')->everySecond()->withoutOverlapping();

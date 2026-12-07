@@ -10,6 +10,7 @@ use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class MessageController extends Controller
 {
@@ -46,7 +47,7 @@ class MessageController extends Controller
     public function show(Request $request, Message $message): MessageResource
     {
         $message = $request->user()->messages()
-            ->with('contacts')
+            ->with(['contacts', 'deliveries'])
             ->findOrFail($message->getKey());
 
         return new MessageResource($message);
@@ -57,15 +58,17 @@ class MessageController extends Controller
      */
     public function update(UpdateMessageRequest $request, Message $message): MessageResource
     {
-        $message = $request->user()->messages()->findOrFail($message->getKey());
-        // Only active messages (status 1) can be edited
-        if ($message->status !== Message::STATUS_ACTIVE) {
-            abort(403, 'Only active messages can be edited.');
-        }
-        $message->update($request->safe()->except('contact_ids'));
-        if ($request->has('contact_ids')) {
-            $message->contacts()->sync($request->validated('contact_ids'));
-        }
+        $message = DB::transaction(function () use ($request, $message): Message {
+            $message = $request->user()->messages()->lockForUpdate()->findOrFail($message->getKey());
+            abort_unless($message->status === Message::STATUS_ACTIVE, 403, 'Only active messages can be edited.');
+
+            $message->update($request->safe()->except('contact_ids'));
+            if ($request->has('contact_ids')) {
+                $message->contacts()->sync($request->validated('contact_ids'));
+            }
+
+            return $message;
+        });
 
         return new MessageResource($message->load('contacts'));
     }
@@ -76,12 +79,16 @@ class MessageController extends Controller
     public function cancel(Request $request, Message $message): MessageResource
     {
         $message = $request->user()->messages()->findOrFail($message->getKey());
-        $message->update([
-            'status' => Message::STATUS_CANCELED,
-            'canceled_at' => now(),
-        ]);
+        $updated = $request->user()->messages()
+            ->whereKey($message->getKey())
+            ->where('status', Message::STATUS_ACTIVE)
+            ->update([
+                'status' => Message::STATUS_CANCELED,
+                'canceled_at' => now(),
+            ]);
+        abort_unless($updated, 409, 'Only active messages can be canceled.');
 
-        return new MessageResource($message->load('contacts'));
+        return new MessageResource($message->refresh()->load('contacts'));
     }
 
     /**
@@ -90,7 +97,11 @@ class MessageController extends Controller
     public function destroy(Request $request, Message $message): JsonResponse
     {
         $message = $request->user()->messages()->findOrFail($message->getKey());
-        $message->delete();
+        $deleted = $request->user()->messages()
+            ->whereKey($message->getKey())
+            ->where('status', '!=', Message::STATUS_SENDING)
+            ->delete();
+        abort_unless($deleted, 409, 'Messages being sent cannot be deleted.');
 
         return response()->json([
             'message' => 'Message deleted successfully',

@@ -16,7 +16,7 @@ class WatchExpiredMessages extends Command
     {
         Message::query()
             ->where('status', Message::STATUS_ACTIVE)
-            ->where('expires_at', '<=', now())
+            ->where('expires_at', '<', now())
             ->each(fn (Message $message) => QueueMessage::dispatch($message));
 
         return self::SUCCESS;

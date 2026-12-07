@@ -23,6 +23,14 @@ class MessageResource extends JsonResource
             'expires_at' => $this->expires_at,
             'canceled_at' => $this->canceled_at,
             'contacts' => ContactResource::collection($this->whenLoaded('contacts')),
+            'deliveries' => $this->whenLoaded('deliveries', fn () => $this->deliveries->map(fn ($delivery) => [
+                'id' => $delivery->id,
+                'contact_id' => $delivery->contact_id,
+                'channel' => $delivery->channel,
+                'status' => $delivery->status,
+                'attempts' => $delivery->attempts,
+                'last_error' => $delivery->last_error,
+            ])),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

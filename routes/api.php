@@ -7,12 +7,16 @@ use App\Http\Controllers\Api\ContactPhoneController;
 use App\Http\Controllers\Api\DeviceLocationController;
 use App\Http\Controllers\Api\EmergencyController;
 use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\MessageDeliveryWebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+Route::post('webhooks/twilio/{delivery}', [MessageDeliveryWebhookController::class, 'twilio'])->name('webhooks.twilio');
+Route::post('webhooks/sendgrid', [MessageDeliveryWebhookController::class, 'sendgrid'])->name('webhooks.sendgrid');
 
 // Authentication endpoints grouped under /user prefix
 Route::prefix('user')->group(function () {

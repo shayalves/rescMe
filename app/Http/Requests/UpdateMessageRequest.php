@@ -26,9 +26,9 @@ class UpdateMessageRequest extends FormRequest
         return [
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'content' => ['sometimes', 'required', 'string'],
-            'status' => ['sometimes', 'integer', 'min:0'],
+            'status' => ['sometimes', 'integer', Rule::in([1])],
             'expires_at' => ['sometimes', 'nullable', 'date'],
-            'canceled_at' => ['sometimes', 'nullable', 'date'],
+            'canceled_at' => ['prohibited'],
             'contact_ids' => ['sometimes', 'array'],
             'contact_ids.*' => [
                 'integer',

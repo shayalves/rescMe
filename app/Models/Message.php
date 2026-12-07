@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['user_id', 'title', 'content', 'status', 'expires_at', 'canceled_at'])]
@@ -48,6 +49,11 @@ class Message extends Model
             ->withTimestamps();
     }
 
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(MessageDelivery::class);
+    }
+
     // Message status constants.
     public const STATUS_CANCELED = 0;
 
@@ -57,11 +63,17 @@ class Message extends Model
 
     public const STATUS_SENT = 3;
 
+    public const STATUS_FAILED = 4;
+
+    public const STATUS_PARTIAL = 5;
+
     // Mapping of status values to human‑readable labels
     public const STATUS_LABELS = [
         self::STATUS_CANCELED => 'canceled',
         self::STATUS_ACTIVE => 'active',
         self::STATUS_SENDING => 'sending',
         self::STATUS_SENT => 'sent',
+        self::STATUS_FAILED => 'failed',
+        self::STATUS_PARTIAL => 'partial',
     ];
 }
