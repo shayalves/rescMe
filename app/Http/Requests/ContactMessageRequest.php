@@ -18,7 +18,9 @@ class ContactMessageRequest extends FormRequest
             'email' => ['required', 'email', 'max:255'],
             'subject' => ['required', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:5000'],
-            'recaptcha_token' => ['required', 'string'],
+            'recaptcha_token' => config('services.recaptcha.enabled')
+                ? ['required', 'string']
+                : ['exclude'],
         ];
     }
 
@@ -26,6 +28,10 @@ class ContactMessageRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
+                if (! config('services.recaptcha.enabled')) {
+                    return;
+                }
+
                 if ($validator->errors()->has('recaptcha_token')) {
                     return;
                 }

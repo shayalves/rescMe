@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class MessageController extends Controller
 {
@@ -58,6 +59,11 @@ class MessageController extends Controller
      */
     public function update(UpdateMessageRequest $request, Message $message): MessageResource
     {
+        Log::info('Updating message', [
+            'user_id' => $request->user()->id,
+            'message_id' => $message->getKey(),
+            'input' => $request->all(),
+        ]);
         $message = DB::transaction(function () use ($request, $message): Message {
             $message = $request->user()->messages()->lockForUpdate()->findOrFail($message->getKey());
             abort_unless($message->status === Message::STATUS_ACTIVE, 403, 'Only active messages can be edited.');

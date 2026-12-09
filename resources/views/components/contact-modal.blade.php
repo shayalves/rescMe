@@ -28,10 +28,12 @@
                 <textarea id="contact-message" name="message" rows="5" required maxlength="5000" class="w-full rounded-lg border border-black/20 px-3 py-2"></textarea>
                 <p class="mt-1 text-sm text-red-600" data-error="message"></p>
             </div>
-            <div>
-                <div id="contact-recaptcha"></div>
-                <p class="mt-1 text-sm text-red-600" data-error="recaptcha_token"></p>
-            </div>
+            @if (config('services.recaptcha.enabled'))
+                <div>
+                    <div id="contact-recaptcha"></div>
+                    <p class="mt-1 text-sm text-red-600" data-error="recaptcha_token"></p>
+                </div>
+            @endif
             <p class="text-sm text-red-600" data-error="form"></p>
             <button type="submit" id="contact-submit" class="rounded-lg px-5 py-2 font-semibold text-white disabled:opacity-60" style="background:#FF5155">Send message</button>
         </form>
@@ -44,12 +46,15 @@
     const form = document.getElementById('contact-form');
     const success = document.getElementById('contact-success');
     const submit = document.getElementById('contact-submit');
+    const recaptchaEnabled = @json(config('services.recaptcha.enabled'));
     const siteKey = @json(config('services.recaptcha.site_key'));
     let widgetId = null;
 
-    window.onContactRecaptchaLoad = function () {
-        widgetId = grecaptcha.render('contact-recaptcha', { sitekey: siteKey });
-    };
+    if (recaptchaEnabled) {
+        window.onContactRecaptchaLoad = function () {
+            widgetId = grecaptcha.render('contact-recaptcha', { sitekey: siteKey });
+        };
+    }
 
     function open() {
         modal.classList.remove('hidden');
@@ -79,7 +84,9 @@
         submit.disabled = true;
 
         const data = Object.fromEntries(new FormData(form));
-        data.recaptcha_token = widgetId !== null ? grecaptcha.getResponse(widgetId) : '';
+        if (recaptchaEnabled) {
+            data.recaptcha_token = widgetId !== null ? grecaptcha.getResponse(widgetId) : '';
+        }
 
         try {
             const response = await fetch(@json(route('contact.store')), {
@@ -118,4 +125,6 @@
     });
 })();
 </script>
-<script src="https://www.google.com/recaptcha/api.js?onload=onContactRecaptchaLoad&render=explicit" async defer></script>
+@if (config('services.recaptcha.enabled'))
+    <script src="https://www.google.com/recaptcha/api.js?onload=onContactRecaptchaLoad&render=explicit" async defer></script>
+@endif

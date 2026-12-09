@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\GoogleLoginRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
+use App\Http\Requests\UpdateUserPreferencesRequest;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\GoogleTokenVerifier;
@@ -170,8 +171,32 @@ class AuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $settings = $user->preference()->first()?->settings ?? [];
+
         return response()->json([
-            'user' => $request->user(),
+            'user' => $user,
+            'settings' => $settings,
+        ]);
+    }
+
+    /**
+     * Update the authenticated user's preferences.
+     */
+    public function updatePreferences(UpdateUserPreferencesRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $preferences = $request->user()->preference()->firstOrCreate([], [
+            'settings' => $validated,
+        ]);
+
+        if (! $preferences->wasRecentlyCreated) {
+            $preferences->settings = array_replace($preferences->settings, $validated);
+            $preferences->save();
+        }
+
+        return response()->json([
+            'settings' => $preferences->settings,
         ]);
     }
 }

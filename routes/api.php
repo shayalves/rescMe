@@ -32,6 +32,8 @@ Route::prefix('user')->group(function () {
     Route::post('/password/recovery/reset', [PasswordRecoveryController::class, 'resetPassword'])->middleware('throttle:password-recovery-validation');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
     Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
+    Route::match(['put', 'patch'], '/preferences', [AuthController::class, 'updatePreferences'])
+        ->middleware('auth:sanctum');
 });
 
 // Contact management endpoints
